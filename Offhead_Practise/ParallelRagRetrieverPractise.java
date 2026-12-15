@@ -21,17 +21,17 @@ public class ParallelRagRetrieverPractise{
 // So you mitigate several things-huge memory footprints that will cause perfomance bottlenecks
     private static final ExecutorService VIRTUAL_EXECUTOR = Executor.newVirtualThreadPerTaskExecutor();
 
-    public static void main(Strings[] args) throws InterruptedExeption{
+    public static void main(String[] args) throws InterruptedExeption{
         ParallelRagRetrieverPractise retriever = new ParallelRagRetrieverPractise();// local reference variable
 
-        System.Out.println("Simulating 500 concurrent user requests hitting the RAG pipeline...\n")
+        System.out.println("Simulating 500 concurrent user requests hitting the RAG pipeline...\n")
     //Track metric across our 500 user requests
         AtomicInteger fullSuccessCount = new AtomicInteger();
-        Atomicinteger fallBackCount = new AtomicInteger();
+        AtomicInteger fallBackCount = new AtomicInteger();
     //Launch 500 simultaneous requests using a virtual Thread Executor
         try(var loadTestExecutor = Executor.newVirtualThreadPerTaskExecutor()){
-            List<Callable<void>> tasks = IntStream.range(0, 500)
-                .<Callable<void>> mapToObj(requestedId->()->{
+            List<Callable<Void>> tasks = IntStream.range(0, 500)
+                .<Callable<Void>> mapToObj(requestedId->()->{
                     List<String> results = retriever.retrieveContext("Query #" + requestedId);
                     if (results.contains("FALLBACK_CACHED_CONTEXT")){
                         fallBackCount.incrementAndGet();
@@ -98,7 +98,7 @@ public class ParallelRagRetrieverPractise{
             vectorFuture.cancel(true);
             keywordFuture.cancel(true);
             return fallBackResponse(query, "250 ms Deadline Exceeded");
-        } catch(ExcecutionException | CancellationException e){
+        } catch(ExecutionException | CancellationException e){
                 //One of the services threw a RuntimeException and cancelled its sibling
             return fallBackResponse(query, "Downstream service error", + e.getCause());
         } catch(InterruptedExeption e) {
@@ -127,7 +127,7 @@ public class ParallelRagRetrieverPractise{
             }
             //permit acquired! execute the actual I/O or GPU Work
             return task.call();
-        } catch (InterruptedExeption e){
+        } catch (InterruptedException e){
             //Triggered when a sibling fails or a timeout occurs exit-only
             Thread.currentThread.Interrupt();
             throw new CompletionException (e);
@@ -140,22 +140,22 @@ public class ParallelRagRetrieverPractise{
 
     }
     //SIMULATED DOWNSTREAM MICROSERVICES (LATENCY 100 to 400ms + random failures)
-    private List<String> vectorDBSearch(String query) throws InterruptedExeption{
+    private List<String> vectorDBSearch(String query) throws InterruptedException{
         simulateNetworkAndChaos("vectorDB");
         return List.of("VecDoc_1(" + query +")", "VecDoc(" + query + ")");
     }
-    private List<String> keywordSearch(String query) throws InterruptedExeption{
+    private List<String> keywordSearch(String query) throws InterruptedException{
         simulateNetworkAndChaos("keywordSearch");
         return List.of("KeyDoc_1(" + query + ")", "KeyDoc_2("+ query +")");
     }
-    private List<String> rerankService(String query, List<String> docs) throws InterruptedExeption{
+    private List<String> rerankService(String query, List<String> docs) throws InterruptedException{
         simulateNetworkAndChaos("RerankGPU");
         return  List.of("Reranked [" + docs.get(0) + "]");
     }
     /**
      * Simulates realistic I/O LATENCY (100-400ms) and ~10% random failure rate
      */
-    private void simulateNetworkAndChaos(String serviceName) throws InterruptedExeption{
+    private void simulateNetworkAndChaos(String serviceName) throws InterruptedException{
         //Sleep  between 100 ms and 400 ms
         // Note: Thread.sleep() on a virtual thread automatically unmounts it from the underlying
         // OS carrier thread,allowing other virtual threads to run!
